@@ -77,6 +77,7 @@ import {
   readDesiredStateWorkerToggleValue,
   readWorkerToggleValue,
   resolveCliInstanceProfile,
+  type WorkerToggleSpec,
 } from './worker-toggles.js';
 import { runAutoApproveAuthorsCommand } from './auto-approve-authors-config.js';
 import { runSpendGateCommand } from './spend-gate-command.js';
@@ -1374,6 +1375,21 @@ function printWorkerKinds<TDeps>(registry: WorkerRegistry<TDeps>): void {
   }
 }
 
+function listExternalWorkerToggles(): Array<Extract<WorkerToggleSpec, { workerKinds: readonly string[] }>> {
+  const toggles: Array<Extract<WorkerToggleSpec, { workerKinds: readonly string[] }>> = [];
+  for (const worker of readWorkerConfig(resolveInvokerHomeRoot()).externalWorkers ?? []) {
+    if (typeof worker?.kind !== 'string' || worker.kind === '' || findWorkerToggle(worker.kind)) continue;
+    if (toggles.some((toggle) => toggle.id === worker.kind)) continue;
+    toggles.push({
+      id: worker.kind,
+      label: worker.kind,
+      description: 'External worker listed under externalWorkers in config.json.',
+      workerKinds: [worker.kind],
+    });
+  }
+  return toggles;
+}
+
 async function runWorkerTogglesCommand(args: string[]): Promise<number> {
   const changes: Array<{ spec: NonNullable<ReturnType<typeof findWorkerToggle>>; enabled: boolean }> = [];
   for (let i = 0; i < args.length; i += 1) {
@@ -1382,9 +1398,10 @@ async function runWorkerTogglesCommand(args: string[]): Promise<number> {
       throw new Error(`Unknown option for worker toggles: "${flag}". Usage: invoker-cli worker toggles [--enable <id>|--disable <id> ...]`);
     }
     const id = args[++i];
-    const spec = id ? findWorkerToggle(id) : undefined;
+    const externalToggles = listExternalWorkerToggles();
+    const spec = id ? findWorkerToggle(id) ?? externalToggles.find((toggle) => toggle.id === id) : undefined;
     if (!spec) {
-      const knownIds = WORKER_TOGGLES.map((toggle) => toggle.id).join(', ');
+      const knownIds = [...WORKER_TOGGLES, ...externalToggles].map((toggle) => toggle.id).join(', ');
       throw new Error(`Unknown worker toggle id: "${id ?? ''}". Known ids: ${knownIds}`);
     }
     changes.push({ spec, enabled: flag === '--enable' });
@@ -1425,7 +1442,7 @@ async function runWorkerTogglesCommand(args: string[]): Promise<number> {
   const store = await openWorkerDesiredStateStore();
   try {
     process.stdout.write('Worker toggles\n');
-    for (const spec of WORKER_TOGGLES) {
+    for (const spec of [...WORKER_TOGGLES, ...listExternalWorkerToggles()]) {
       let value: boolean | undefined;
       if (isDesiredStateWorkerToggle(spec)) {
         value = readDesiredStateWorkerToggleValue(store, spec);
@@ -1458,7 +1475,8 @@ async function tryLiveDesiredStateWorkerControl(
         });
       }
     }
-  } catch {
+  } catch (err) {
+    logCaughtException('Live worker control skipped; desired state was saved and applies on the next owner start', err);
   } finally {
     const disconnect = (bus as { disconnect?: () => void } | undefined)?.disconnect;
     if (disconnect) disconnect.call(bus);
