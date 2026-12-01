@@ -216,6 +216,53 @@ describe('invoker-cli', () => {
     }
   });
 
+  it('accepts an externalWorkers kind, saves its state, and still rejects unknown ids', async () => {
+    const dir = makeTempDir('invoker-worker-toggles-');
+    const configPath = join(dir, 'config.json');
+    const saved = process.env.INVOKER_REPO_CONFIG_PATH;
+    const savedDb = process.env.INVOKER_DB_DIR;
+    process.env.INVOKER_REPO_CONFIG_PATH = configPath;
+    process.env.INVOKER_DB_DIR = dir;
+    writeFileSync(configPath, JSON.stringify({
+      externalWorkers: [{ kind: 'rivian-cset', launch: { command: 'true', args: [] } }],
+    }));
+    const output = captureProcessOutput();
+    try {
+      expect(await main(['worker', 'toggles', '--enable', 'rivian-cset'])).toBe(0);
+      expect(output.stdout).toContain('rivian-cset: on');
+
+      const { SQLiteAdapter } = await import('@invoker/data-store');
+      const readState = async () => {
+        const db = await SQLiteAdapter.create(join(dir, 'invoker.db'), {
+          outputDir: join(dir, 'outputs'),
+          ownerCapability: true,
+        });
+        try {
+          return db.getWorkerDesiredState('rivian-cset')?.desiredEnabled;
+        } finally {
+          db.close();
+        }
+      };
+      expect(await readState()).toBe(true);
+
+      expect(await main(['worker', 'toggles', '--disable', 'rivian-cset'])).toBe(0);
+      expect(await readState()).toBe(false);
+
+      expect(await main(['worker', 'toggles'])).toBe(0);
+      expect(output.stdout).toContain('rivian-cset: off');
+
+      expect(await main(['worker', 'toggles', '--enable', 'not-a-real-toggle'])).toBe(1);
+      expect(output.stderr).toContain('Unknown worker toggle id');
+      expect(output.stderr).toContain('rivian-cset');
+    } finally {
+      output.restore();
+      if (saved === undefined) delete process.env.INVOKER_REPO_CONFIG_PATH;
+      else process.env.INVOKER_REPO_CONFIG_PATH = saved;
+      if (savedDb === undefined) delete process.env.INVOKER_DB_DIR;
+      else process.env.INVOKER_DB_DIR = savedDb;
+    }
+  });
+
   it('rejects an unknown worker toggle id', async () => {
     const output = captureProcessOutput();
     try {
