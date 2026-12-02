@@ -1,4 +1,4 @@
-const VERSION = '0.2.60';
+const VERSION = '0.2.61';
 
 export { VERSION };
 

@@ -1,6 +1,6 @@
 {
   "name": "@neko-catpital-labs/invoker-cli",
-  "version": "0.2.60",
+  "version": "0.2.61",
   "description": "Invoker standalone CLI installer",
   "type": "module",
   "repository": {
