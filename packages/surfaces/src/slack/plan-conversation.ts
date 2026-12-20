@@ -644,7 +644,7 @@ export class PlanConversation {
     this.plannerRetryLimit = Math.max(0, config.plannerRetryLimit ?? DEFAULT_PLANNER_RETRY_LIMIT);
     this.plannerRetryBaseDelayMs = Math.max(0, config.plannerRetryBaseDelayMs ?? DEFAULT_PLANNER_RETRY_BASE_DELAY_MS);
     this.draftDoctor = config.draftDoctor
-      ?? (config.planDoctorScriptPath ? createPlanningDraftDoctor(config.planDoctorScriptPath) : undefined);
+      ?? (config.planDoctorScriptPath ? createPlanningDraftDoctor(config.planDoctorScriptPath, { cwd: config.workingDir }) : undefined);
     this.planDoctorRepairLimitConfigured = config.planDoctorRepairLimit !== undefined;
     this.planDoctorRepairLimit = Math.max(0, config.planDoctorRepairLimit ?? DEFAULT_PLAN_DOCTOR_REPAIR_LIMIT);
     this.firstDraftPlanDoctorRepairLimit = Math.max(
