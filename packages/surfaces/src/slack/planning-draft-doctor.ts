@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 export interface PlanningDraftDoctorResult {
   ok: boolean;
@@ -82,12 +82,13 @@ export function createPlanningDraftDoctor(
   scriptPath: string,
   options: { timeoutMs?: number; cwd?: string } = {},
 ): PlanningDraftDoctor {
+  const absoluteScriptPath = resolve(scriptPath);
   return async (planText) => {
     const tempDir = mkdtempSync(join(tmpdir(), 'invoker-planning-doctor-'));
     const planPath = join(tempDir, 'candidate.yaml');
     try {
       writeFileSync(planPath, planText, 'utf8');
-      const result = await runSkillDoctor(scriptPath, planPath, options.timeoutMs ?? DEFAULT_DOCTOR_TIMEOUT_MS, options.cwd);
+      const result = await runSkillDoctor(absoluteScriptPath, planPath, options.timeoutMs ?? DEFAULT_DOCTOR_TIMEOUT_MS, options.cwd);
       let report: SkillDoctorReport;
       try {
         report = JSON.parse(result.stdout) as SkillDoctorReport;

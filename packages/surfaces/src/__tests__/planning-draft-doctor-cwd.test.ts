@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import * as child_process from 'node:child_process';
 import { PlanConversation } from '../slack/plan-conversation.js';
 import { createPlanningDraftDoctor } from '../slack/planning-draft-doctor.js';
@@ -62,7 +62,7 @@ describe('planning draft doctor working directory', () => {
     mockSpawn.mockReset();
     root = realpathSync(mkdtempSync(join(tmpdir(), 'doctor-cwd-')));
     scriptPath = writeCwdReportingDoctor(root);
-    worktree = join(root, 'worktree');
+    worktree = join(root, 'nested', 'worktree');
     elsewhere = join(root, 'elsewhere');
     for (const dir of [worktree, elsewhere]) {
       rmSync(dir, { recursive: true, force: true });
@@ -82,6 +82,15 @@ describe('planning draft doctor working directory', () => {
 
     const result = await doctor(PLAN_YAML);
 
+    expect(result.diagnostics).toContain(`cwd: cwd=${worktree}`);
+  });
+
+  it('resolves a relative script path against the process cwd before changing cwd', async () => {
+    const doctor = createPlanningDraftDoctor(relative(process.cwd(), scriptPath), { cwd: worktree });
+
+    const result = await doctor(PLAN_YAML);
+
+    expect(result.infrastructureError).toBeUndefined();
     expect(result.diagnostics).toContain(`cwd: cwd=${worktree}`);
   });
 
