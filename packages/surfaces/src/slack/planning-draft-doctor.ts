@@ -31,12 +31,13 @@ function runSkillDoctor(
   scriptPath: string,
   planPath: string,
   timeoutMs: number,
+  cwd: string | undefined,
 ): Promise<{ stdout: string; stderr: string; exitCode: number | null; error?: Error }> {
   return new Promise((resolve) => {
     execFile(
       'bash',
       [scriptPath, planPath],
-      { timeout: timeoutMs, maxBuffer: DEFAULT_DOCTOR_MAX_BUFFER_BYTES },
+      { timeout: timeoutMs, maxBuffer: DEFAULT_DOCTOR_MAX_BUFFER_BYTES, cwd },
       (error, stdout, stderr) => {
         const processError = error instanceof Error ? error : undefined;
         const exitCode = typeof (error as NodeJS.ErrnoException & { code?: unknown } | null)?.code === 'number'
@@ -79,14 +80,14 @@ function diagnosticLines(report: SkillDoctorReport, stderr: string): string[] {
 /** Run the canonical full plan-to-invoker doctor against the exact candidate text. */
 export function createPlanningDraftDoctor(
   scriptPath: string,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; cwd?: string } = {},
 ): PlanningDraftDoctor {
   return async (planText) => {
     const tempDir = mkdtempSync(join(tmpdir(), 'invoker-planning-doctor-'));
     const planPath = join(tempDir, 'candidate.yaml');
     try {
       writeFileSync(planPath, planText, 'utf8');
-      const result = await runSkillDoctor(scriptPath, planPath, options.timeoutMs ?? DEFAULT_DOCTOR_TIMEOUT_MS);
+      const result = await runSkillDoctor(scriptPath, planPath, options.timeoutMs ?? DEFAULT_DOCTOR_TIMEOUT_MS, options.cwd);
       let report: SkillDoctorReport;
       try {
         report = JSON.parse(result.stdout) as SkillDoctorReport;
