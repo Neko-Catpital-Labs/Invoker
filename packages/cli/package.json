@@ -1,6 +1,6 @@
 {
   "name": "@invoker/cli",
-  "version": "0.2.61",
+  "version": "0.2.62",
   "description": "Standalone Invoker command-line runner",
   "type": "module",
   "main": "src/index.ts",
